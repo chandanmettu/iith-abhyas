@@ -491,9 +491,16 @@ Gamification, so it has two ways to go wrong and both are guarded.
 **No medals.** Gold/silver/bronze would drop three new hues into a palette
 built on exactly four warm families. Rank is carried by **DM Mono and space**
 instead — a rank is a count, and §3 gives counts to mono. The top three are
-folders in a staircase (`align-items: end`, descending `min-height`), and
+**paper stacks** (`.pbpile`, since 2026-11-29): one sheet per file shared,
+each sheet's edge in its kind colour, so a pile is as tall as the
+contribution and its stripes show what it is made of (capped at 20 sheets,
+keeping each kind's share). The top card keeps the signature corner, and
 first place is lifted with the **CTA amber**, the palette's own anchor,
-rather than a colour invented for the occasion.
+rather than a colour invented for the occasion; olive and mauve follow. No
+place ("First / Second / Third") is printed: order and colour say it, and a
+printed place turned a tie on points into a verdict. The pile builds itself
+on arrival (sheets drop, the card lands, the points count up) and fans out
+on hover.
 
 **The stacked kind bar is the centrepiece.** Every score bar is segmented in
 the four kind colours, sized by points from each kind, so a row shows not

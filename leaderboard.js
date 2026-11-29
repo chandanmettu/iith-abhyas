@@ -313,71 +313,100 @@
     `;
   }
 
-  // --- Render Podium Showcase (Top 3 in 3D Olympic Staircase) ---
+  // --- Render Podium Showcase (Top 3) ---
   /* ------------------------------------------------------------
-     Podium — version B.
-
-     Rank is colour: amber, olive, mauve. Three of the four families
-     the archive already owns, descending in prominence. Not gold /
-     silver / bronze — "silver" is cold and this palette is tuned
-     warm, so a cold grey is the one thing it cannot absorb.
-
-     Each sheet inside a folder is one KIND that person actually
-     shared, tinted accordingly, with the count hidden low on the
-     sheet until hover springs the stack apart. Rank and kind
-     therefore live in different registers — saturation for place,
-     pale tint for kind — and the white ring on each sheet is what
-     keeps an olive notes sheet off the olive second-place folder.
+     Podium — version C, the paper stack (chosen 2026-11-29 from three
+     options). Each of the top three is a pile of what they shared:
+     one sheet per file, each sheet's edge in that file's kind colour,
+     so the pile is as tall as the contribution and its stripes show
+     what it is made of. Rank stays colour (amber, olive, mauve on the
+     top card) and order; no place is printed.
      ------------------------------------------------------------ */
-  const PODIUM_KIND_LABEL = {
-    papers: 'Past papers',
-    assignment: 'Assignments',
-    notes: 'Notes',
-    reference: 'Reference',
+  const PILE_ORDER = ['papers', 'assignment', 'notes', 'reference'];
+  const PILE_WORD = {
+    papers: ['paper', 'papers'],
+    assignment: ['assignment', 'assignments'],
+    notes: ['note', 'notes'],
+    reference: ['book', 'books'],
   };
+  // Sheets actually drawn. All-time leaders have 200+ files; past the cap
+  // the pile keeps each kind's share instead of growing off the page.
+  const PILE_CAP = 20;
+  // Entrance delay by rank (1, 2, 3): left, centre, right on screen.
+  const PILE_DELAY = [0.16, 0.05, 0.27];
 
-  function podiumSheets(c) {
-    // biggest contribution sits at the front, where it is most visible
-    const kinds = Object.keys(PODIUM_KIND_LABEL)
-      .filter(k => (c.counts && c.counts[k]) > 0)
-      .sort((a, b) => c.counts[b] - c.counts[a])
-      .slice(0, 3);
-    if (!kinds.length) return '';
-    // rendered back-to-front: s3, s2, s1
-    const slots = ['s1', 's2', 's3'];
-    return kinds.map((k, i) => ({ k, slot: slots[i] }))
-      .reverse()
-      .map(({ k, slot }) => `
-        <div class="pbsh ${slot} k-${k}">
-          <div class="pbsh-top">
-            <span class="pbsh-name">${PODIUM_KIND_LABEL[k]}</span>
-            <span class="dot"></span>
-          </div>
-          <div class="pbsh-count">${c.counts[k]}<span>shared</span></div>
-        </div>`).join('');
+  function pileCounts(c) {
+    const kinds = PILE_ORDER.filter(k => (c.counts && c.counts[k]) > 0);
+    const total = kinds.reduce((sum, k) => sum + c.counts[k], 0);
+    const out = {};
+    if (total <= PILE_CAP) {
+      kinds.forEach(k => { out[k] = c.counts[k]; });
+      return out;
+    }
+    kinds.forEach(k => { out[k] = Math.max(1, Math.round(c.counts[k] / total * PILE_CAP)); });
+    const diff = PILE_CAP - kinds.reduce((sum, k) => sum + out[k], 0);
+    const biggest = kinds.slice().sort((a, b) => out[b] - out[a])[0];
+    out[biggest] = Math.max(1, out[biggest] + diff);
+    return out;
   }
 
-  /* No "First / Second / Third" plate (his call, 2026-11-29): the order and
-     the amber lift already say who leads, and a printed place turned a
-     tie on points into a verdict. */
   function podiumCard(c, rank) {
+    const drawn = pileCounts(c);
+    const order = [];
+    PILE_ORDER.forEach(k => { for (let j = 0; j < (drawn[k] || 0); j++) order.push(k); });
+    // a small fixed jitter so the pile reads hand-stacked, same every render
+    const sheets = order.map((k, i) => {
+      const jx = (((i * 37) % 5) - 2) * 0.9;
+      const jr = (((i * 53) % 7) - 3) * 0.14;
+      return `<div class="pbsheet k-${k}" style="--i:${i};--jx:${jx.toFixed(1)};--jr:${jr.toFixed(2)}"></div>`;
+    }).join('');
+    const legend = Object.keys(c.counts || {})
+      .filter(k => c.counts[k] > 0 && PILE_WORD[k])
+      .sort((a, b) => c.counts[b] - c.counts[a])
+      .map(k => `<span class="k-${k}"><i></i>${c.counts[k]} ${PILE_WORD[k][c.counts[k] === 1 ? 0 : 1]}</span>`)
+      .join('');
+    const files = `${c.totalCount} ${c.totalCount === 1 ? 'file' : 'files'}`;
     return `
-      <div class="pbcol r${rank}" data-id="${c.id}">
-        <div class="pbfolder" tabindex="0" role="button" aria-label="${esc(c.name)}, ${c.totalPoints} points">
-          <div class="pbback"></div>
-          ${podiumSheets(c)}
-          <div class="pbfront">
-            <div class="pbtop">
-              <p class="pbname">${esc(c.name)}</p>
+      <div class="pbcol r${rank}" data-id="${c.id}" style="--d:${PILE_DELAY[rank - 1]}s">
+        <div class="pbpile" tabindex="0" role="button" style="--n:${order.length}" aria-label="${esc(c.name)}, ${c.totalPoints} points, ${files}">
+          ${sheets}
+          <div class="pbcard">
+            <div class="pbhead">
+              <p class="pbname" title="${esc(c.name)}">${esc(c.name)}</p>
               <span class="pbroll">${esc(batchOf(c.roll))}</span>
             </div>
-            <div class="pbbot">
-              <span class="pbscore"><b>${c.totalPoints}</b><span>pts</span></span>
-              <span class="pbfiles">${c.totalCount} ${c.totalCount === 1 ? 'file' : 'files'}</span>
+            <div class="pblegend">${legend}</div>
+            <div class="pbfoot">
+              <span class="pbscore"><b data-to="${c.totalPoints}">${c.totalPoints}</b><span>pts</span></span>
+              <span class="pbfiles">${files}</span>
             </div>
           </div>
         </div>
       </div>`;
+  }
+
+  /* Points count up as each top card lands, on the same clock as the
+     CSS drop (--d + one 55ms step per sheet). Skipped for reduced motion,
+     where the number simply sits there. */
+  function countUpPodium() {
+    if (window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    lbgPodium.querySelectorAll('.pbcol').forEach(col => {
+      const pile = col.querySelector('.pbpile');
+      const el = pile && pile.querySelector('.pbscore b');
+      const to = el ? Number(el.dataset.to) : 0;
+      if (!to) return;
+      const d = parseFloat(col.style.getPropertyValue('--d')) || 0;
+      const n = parseFloat(pile.style.getPropertyValue('--n')) || 0;
+      const start = performance.now() + (d + n * 0.055 + 0.2) * 1000;
+      const dur = 900;
+      el.textContent = '0';
+      const step = now => {
+        const t = Math.min(1, Math.max(0, (now - start) / dur));
+        el.textContent = String(Math.round(to * (1 - Math.pow(1 - t, 3))));
+        if (t < 1) requestAnimationFrame(step);
+      };
+      requestAnimationFrame(step);
+    });
   }
 
   function renderPodium(rankedList) {
@@ -392,14 +421,16 @@
     lbgPodium.innerHTML = rankedList.slice(0, 3)
       .map((c, i) => podiumCard(c, i + 1)).join('');
 
-    /* the folder opens the same contributor panel the table rows do */
+    /* the pile opens the same contributor panel the table rows do */
     lbgPodium.querySelectorAll('.pbcol').forEach(col => {
+      const pile = col.querySelector('.pbpile');
       const open = () => openContributorModal(col.dataset.id);
-      col.querySelector('.pbfolder').addEventListener('click', open);
-      col.querySelector('.pbfolder').addEventListener('keydown', e => {
+      pile.addEventListener('click', open);
+      pile.addEventListener('keydown', e => {
         if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); open(); }
       });
     });
+    countUpPodium();
   }
 
   function secondDepartmentName(dept) {
