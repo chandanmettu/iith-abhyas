@@ -440,16 +440,18 @@
           </div>
         </div>
         <div class="ab-card-actions">
-          <button class="ab-edit-btn" type="button" data-id="${esc(it.id)}">Edit</button>
-          <button class="ab-delete-btn" type="button" data-id="${esc(it.id)}">Delete</button>
+          <button class="ab-edit-btn" type="button" data-id="${esc(it.id)}" data-file="${esc(it.file || "")}">Edit</button>
+          <button class="ab-delete-btn" type="button" data-id="${esc(it.id)}" data-file="${esc(it.file || "")}">Delete</button>
         </div>
       </div>`).join("");
 
+    // The file rides along so a card acts on ITS record even where an old
+    // pair shares one id (api/publish.php find_record_idx()).
     host.querySelectorAll(".ab-edit-btn").forEach((b) => {
-      b.addEventListener("click", () => openEdit(b.dataset.id));
+      b.addEventListener("click", () => openEdit(b.dataset.id, b.dataset.file));
     });
     host.querySelectorAll(".ab-delete-btn").forEach((b) => {
-      b.addEventListener("click", () => doDelete(b.dataset.id));
+      b.addEventListener("click", () => doDelete(b.dataset.id, b.dataset.file));
     });
   }
 
@@ -565,6 +567,7 @@
      one form with different starting data and a different save action. */
   function setFooterButtons(mode) {
     document.getElementById("btnDelete").hidden = mode !== "edit";
+    document.getElementById("btnRekey").hidden = mode !== "edit";
     document.getElementById("btnReject").hidden = mode !== "review";
     document.getElementById("btnSave").textContent =
       mode === "edit" ? "Save changes" : mode === "review" ? "Approve & publish" : "Publish";
@@ -582,8 +585,14 @@
     openPanel();
   }
 
-  function openEdit(id) {
-    const it = state.items.find((x) => x.id === id);
+  /* By id AND stored file when given: an old pair can share an id. */
+  function findItem(id, file) {
+    return state.items.find((x) => x.id === id && (file === undefined || (x.file || "") === file))
+      || state.items.find((x) => x.id === id);
+  }
+
+  function openEdit(id, file) {
+    const it = findItem(id, file);
     if (!it) return;
     state.current = it;
     state.mode = "edit";
@@ -596,6 +605,7 @@
     // record's link IS editable (syncSourceFields() shows its field).
     document.getElementById("fLink").value = it.link || "";
     setFooterButtons("edit");
+    document.getElementById("btnRekey").hidden = it.type === "reference"; // books keep their ids
 
     document.getElementById("fCode").value = it.code || "";
     document.getElementById("fCourse").value = it.course || "";
@@ -1049,7 +1059,7 @@
         if (!r.ok) throw new Error(r.error || "Failed");
         successMsg = action === "approve" ? "Approved and published." : "Published.";
       } else if (state.mode === "edit") {
-        const r = await api("edit", { id: state.current.id, ...f });
+        const r = await api("edit", { id: state.current.id, matchFile: state.current.file || "", ...f });
         if (!r.ok) throw new Error(r.error || "Couldn't save those changes");
         // A reference book's cover image rides its own multipart call —
         // the `edit` action is JSON and only touches the text fields.
@@ -1096,12 +1106,12 @@
     }
   });
 
-  async function doDelete(id) {
-    const it = state.items.find((x) => x.id === id);
+  async function doDelete(id, file) {
+    const it = findItem(id, file);
     if (!it) return false;
     if (!confirm(`Remove "${it.title}" from the archive listing?\n\nIt moves to Trash for 14 days (restorable there), then drops for good. The PDF file itself is never touched — it stays on disk regardless.`)) return false;
     try {
-      const r = await api("delete", { id });
+      const r = await api("delete", { id: it.id, matchFile: it.file || "" });
       if (!r.ok) throw new Error(r.error || "Could not move the resource to Trash.");
       loadList();
       toast(`Moved "${it.title}" to Trash.`);
@@ -1112,7 +1122,25 @@
     }
   }
   document.getElementById("btnDelete").addEventListener("click", async () => {
-    if (state.current && await doDelete(state.current.id)) closePanel();
+    if (state.current && await doDelete(state.current.id, state.current.file || "")) closePanel();
+  });
+
+  /* Re-mint this record's id (the URL) and stored filename from its SAVED
+     fields -- for ids minted from wrong fields, like a semester glued onto
+     the year ("42026"). See api/publish.php `rekey`. */
+  document.getElementById("btnRekey").addEventListener("click", async () => {
+    const it = state.current;
+    if (!it) return;
+    if (!confirm(`Regenerate the link and file name for "${it.title}" from its saved fields?\n\nSave any edits first. Old share links to this resource will stop working; the old file stays on disk.`)) return;
+    try {
+      const r = await api("rekey", { id: it.id, matchFile: it.file || "" });
+      if (!r.ok) throw new Error(r.error || "Could not regenerate the id.");
+      closePanel();
+      loadList();
+      toast(r.id === it.id ? "Already matches its fields." : `Now ${r.id}.`);
+    } catch (ex) {
+      alert(ex.message);
+    }
   });
 
   async function doReject(id) {

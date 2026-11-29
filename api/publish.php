@@ -475,8 +475,7 @@ if ($action === 'edit') {
 
   $rpath = $c['private_dir'] . '/resources.json';
   $all = read_json($rpath, []);
-  $idx = null;
-  foreach ($all as $i => $r) { if (($r['id'] ?? '') === $id) { $idx = $i; break; } }
+  $idx = find_record_idx($all, $id, (string) ($body['matchFile'] ?? ''));
   if ($idx === null) fail(404, 'Resource not found');
 
   foreach (['course', 'department', 'type', 'examType', 'professor', 'year', 'roll'] as $k) {
@@ -572,14 +571,16 @@ if ($action === 'delete') {
   $id = (string) ($body['id'] ?? '');
   if ($id === '') fail(400, 'Missing id');
 
+  /* Exactly ONE record. This used to filter out every record carrying the
+     id -- harmless while ids were unique, but two records that shared one
+     (see unique_id()) both vanished on a single click, and only the last
+     of them reached Trash. `matchFile` picks which copy when ids collide. */
   $rpath = $c['private_dir'] . '/resources.json';
   $all = read_json($rpath, []);
-  $record = null;
-  $all = array_values(array_filter($all, function ($r) use ($id, &$record) {
-    if (($r['id'] ?? '') === $id) { $record = $r; return false; }
-    return true;
-  }));
-  if ($record === null) fail(404, 'Resource not found');
+  $idx = find_record_idx($all, $id, (string) ($body['matchFile'] ?? ''));
+  if ($idx === null) fail(404, 'Resource not found');
+  $record = $all[$idx];
+  array_splice($all, $idx, 1);
 
   $record['deletedAt'] = date('c');
   $record['deletedBy'] = $admin;
@@ -615,9 +616,74 @@ if ($action === 'restore') {
   ok(['id' => $id]);
 }
 
+/* ---------------- rekey (regenerate a record's id and filename from its fields) ----------------
+   The id and the stored filename are minted once, at publish, from the
+   fields as they were then. When those were wrong -- a semester glued onto
+   the year ("Sem 4 2026" -> 42026), notes filed under an assignment's name
+   -- editing the fields fixes what students read but leaves the old id in
+   the URL and the old name on the download. This re-mints both from the
+   record's CURRENT fields (save edits first). The PDF is COPIED to the new
+   name and the record re-pointed; the old file stays on disk, same rule as
+   set_cover (HANDOVER.md §4: no web action removes an uploaded file). The
+   id changes, so old share links to this one record stop resolving. */
+if ($action === 'rekey') {
+  $id = (string) ($body['id'] ?? '');
+  if ($id === '') fail(400, 'Missing id');
+
+  $rpath = $c['private_dir'] . '/resources.json';
+  $all = read_json($rpath, []);
+  $idx = find_record_idx($all, $id, (string) ($body['matchFile'] ?? ''));
+  if ($idx === null) fail(404, 'Resource not found');
+  $rec = $all[$idx];
+  if (($rec['type'] ?? '') === 'reference') fail(400, 'Reference books keep their ids.');
+
+  $fields = [
+    'code' => strtoupper(preg_replace('/[^A-Za-z0-9]/', '', (string) ($rec['code'] ?? ''))),
+    'dept' => strtoupper(preg_replace('/[^A-Za-z]/', '', (string) ($rec['department'] ?? ''))),
+    'exam' => slugify((string) ($rec['examType'] ?? '')) ?: slugify((string) ($rec['type'] ?? 'papers')),
+    'year' => academic_start_year($rec['year'] ?? null),
+  ];
+  if ($fields['code'] === '' || $fields['dept'] === '' || $fields['year'] === null) fail(400, 'Fix the course code, branch and year first.');
+
+  $others = $all;
+  array_splice($others, $idx, 1);
+  $newId = unique_id($c, $others, strtolower($fields['dept']) . '-' . strtolower($fields['code']) . '-' . $fields['year'] . '-' . $fields['exam']);
+
+  $newFile = (string) ($rec['file'] ?? '');
+  $want = "{$fields['dept']}/{$fields['code']}/" . strtolower($fields['code']) . "-{$fields['exam']}-{$fields['year']}";
+  if ($newFile !== '' && !preg_match('~^' . preg_quote($want, '~') . '(-\d+)?\.pdf$~', $newFile)) {
+    $src = $c['files_dir'] . '/' . $newFile;
+    if (!is_file($src)) fail(404, 'The stored file is missing; nothing was changed.');
+    $newFile = dest_for($c, $fields);
+    $dest = $c['files_dir'] . '/' . $newFile;
+    if (!is_dir(dirname($dest))) @mkdir(dirname($dest), 0755, true);
+    if (!copy($src, $dest)) fail(500, 'Could not copy the file; nothing was changed.');
+    @chmod($dest, 0644);
+  }
+
+  $all[$idx]['id'] = $newId;
+  $all[$idx]['file'] = $newFile;
+  write_json_atomic($rpath, $all);
+  ok(['id' => $newId, 'file' => $newFile, 'was' => ['id' => $id, 'file' => (string) ($rec['file'] ?? '')]]);
+}
+
 fail(400, 'Unknown action');
 
 /* ================= helpers ================= */
+
+/**
+ * The record an admin action means. Ids are unique for anything published
+ * since unique_id(), but older duplicates exist, so the console also sends
+ * the record's stored file to say which copy; without it, the first match.
+ */
+function find_record_idx(array $all, string $id, string $matchFile = ''): ?int {
+  foreach ($all as $i => $r) {
+    if (($r['id'] ?? '') !== $id) continue;
+    if ($matchFile !== '' && (string) ($r['file'] ?? '') !== $matchFile) continue;
+    return $i;
+  }
+  return null;
+}
 
 /**
  * The metadata every published record needs, validated once, shared by

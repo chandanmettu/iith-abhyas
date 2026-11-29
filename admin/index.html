@@ -243,6 +243,8 @@
       <div class="ab-side-foot">
         <button class="ab-reject" type="button" id="btnDelete" hidden>Delete</button>
         <button class="ab-reject" type="button" id="btnReject" hidden>Reject</button>
+        <!-- Re-mints the id and file name from the saved fields (api `rekey`). -->
+        <button class="ab-reject" type="button" id="btnRekey" hidden title="Rebuild this resource's link and file name from its saved fields">Regenerate ID</button>
         <button class="ab-approve" type="button" id="btnSave">Publish</button>
       </div>
     </div>
@@ -254,6 +256,6 @@
 <div class="toast" id="toast" aria-live="polite" hidden></div>
 
 <script src="../data.js?v=15"></script>
-<script src="admin.js?v=27"></script>
+<script src="admin.js?v=28"></script>
 </body>
 </html>

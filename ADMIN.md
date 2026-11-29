@@ -83,6 +83,14 @@ until you approve it.
 ## Edit or remove something already published
 
 - Open the resource from the **Manage** list, change the fields, save.
+- **Regenerate ID** (Edit panel) rebuilds the resource's link (its id) and
+  stored file name from its *saved* fields. Use it when the id was minted
+  from wrong fields, e.g. a semester glued onto the year (`…-42026-…`) or
+  notes filed under an assignment's name. Save your edits first. The PDF
+  is copied to the new name (the old file stays on disk) and old share
+  links to that resource stop working.
+- Edit and Delete act on exactly the record you clicked, even where an old
+  pair shares one id.
 - **Delete** removes it from the archive listing only. The PDF stays on
   disk — per `HANDOVER.md` §4, uploaded files are the one thing here with
   no other copy anywhere, so nothing web-facing deletes one automatically.
