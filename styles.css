@@ -6670,13 +6670,6 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
   background: transparent;
   border-color: rgba(242, 135, 0, .35);
 }
-.lbg-rank-ordinal {
-  font: 700 .62rem var(--font-mono);
-  letter-spacing: .06em;
-  text-transform: uppercase;
-  color: var(--papers-ink);
-  opacity: .8;
-}
 
 .col-user {
   display: flex;
@@ -7430,6 +7423,71 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
 
 
 
+
+/* ------------------------------------------------------------
+   Honor Roll at phone width (audit 2026-11-29)
+
+   The board's three-column row (`36px 1fr 80px`) let the name column
+   grow to its content (a plain `1fr` cannot shrink below it), so long
+   names wrapped to three lines and pushed the score past the card's
+   edge. Now the column can shrink, the batch sits under the name, the
+   name clamps at two lines, and the kind bar (the board's centrepiece,
+   hidden below 980px) comes back as a slim second line under the name.
+   ------------------------------------------------------------ */
+@media (max-width: 640px) {
+  .lbg-podium-sec { margin-top: 28px; margin-bottom: 36px; }
+  .lbg-board-sec { padding: 20px 14px; border-radius: 22px; margin-bottom: 44px; }
+
+  /* branch filter: one row that scrolls sideways, not five wrapped rows */
+  .lbg-dept-pills {
+    flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none;
+    margin-inline: -14px; padding: 2px 14px 14px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+            mask-image: linear-gradient(90deg, transparent 0, #000 14px, #000 calc(100% - 28px), transparent 100%);
+  }
+  .lbg-dept-pills::-webkit-scrollbar { display: none; }
+  .lbg-dept-pill { flex-shrink: 0; }
+
+  .lbg-table-header,
+  .lbg-row {
+    grid-template-columns: 32px minmax(0, 1fr) auto;
+    column-gap: 10px;
+  }
+  .lbg-table-header { padding: 10px 12px 10px 10px; }
+  .lbg-row { padding: 12px 12px 12px 10px; row-gap: 8px; }
+  .lbg-row:hover, .lbg-row:focus-visible,
+  .lbg-row.is-podium:hover, .lbg-row.is-podium:focus-visible { transform: none; }
+  .lbg-row.is-podium { border-radius: 18px 28px 18px 18px; }
+  .rank-1 .lbg-rank-badge { width: 32px; height: 32px; font-size: .98rem; }
+
+  .col-user { min-width: 0; gap: 10px; }
+  .lbg-u-avatar { width: 34px; height: 34px; font-size: .8rem; }
+  .lbg-u-info { min-width: 0; }
+  .lbg-u-name-line { flex-direction: column; align-items: flex-start; gap: 3px; min-width: 0; }
+  .lbg-u-name {
+    font-size: .94rem; line-height: 1.2; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden;
+  }
+  .lbg-u-roll { font-size: .66rem; }
+
+  /* placed explicitly: auto-placement put the score on a third line once
+     the bar took the second, because it only ever moves forward */
+  .lbg-row .col-rank { grid-column: 1; grid-row: 1; }
+  .lbg-row .col-user { grid-column: 2; grid-row: 1; }
+  .lbg-row .col-score { grid-column: 3; grid-row: 1; }
+  .lbg-row .col-composition {
+    display: flex; grid-column: 2 / -1; grid-row: 2;
+    flex-direction: row; align-items: center; gap: 10px; min-width: 0;
+  }
+  .lbg-row .col-composition .lbg-stacked-bar { flex: 1; height: 6px; }
+  .lbg-file-count { flex-shrink: 0; }
+  .col-score { align-self: center; }
+  .score-val { font-size: 1.1rem; }
+
+  .lbg-rules-sec { margin-bottom: 44px; }
+  .global-cta { padding-bottom: 40px; }
+  .foot { margin-top: 56px; }
+}
 
 /* ============================================================
    CONTRIBUTE — intake split
@@ -8226,8 +8284,8 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
 
 .pbpile {
   position: relative; cursor: pointer; outline: none;
-  --top-h: 188px; --pbgap: 5px;
-  height: calc(var(--top-h) + var(--n) * 7px + 12px);
+  --top-h: 188px; --pbgap: 5px; --pbmax: 7px; --drop: -130px;
+  height: calc(var(--top-h) + var(--n) * var(--pbmax) + 12px);
   transition: --pbgap .55s var(--pop);
   -webkit-tap-highlight-color: transparent;
 }
@@ -8236,7 +8294,7 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
   content: ""; position: absolute; left: 6%; right: 6%; bottom: -16px; height: 22px; z-index: 0;
   border-radius: 50%; background: radial-gradient(closest-side, rgba(70,50,20,.24), rgba(70,50,20,0));
 }
-.pbpile:hover, .pbpile:focus-visible { --pbgap: 7px; }
+.pbpile:hover, .pbpile:focus-visible { --pbgap: var(--pbmax); }
 
 .pbsheet {
   position: absolute; left: 6px; right: 6px; height: var(--top-h);
@@ -8278,17 +8336,30 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
 .pbfiles { font: 400 .72rem var(--font-mono); opacity: .85; }
 
 @media (prefers-reduced-motion: no-preference) {
-  @keyframes pbSheetDrop { from { opacity: 0; transform: translateY(-130px) rotate(0deg); } }
-  @keyframes pbCardDrop  { from { opacity: 0; transform: translateY(-150px) rotate(-4deg); } }
+  @keyframes pbSheetDrop { from { opacity: 0; transform: translateY(var(--drop)) rotate(0deg); } }
+  @keyframes pbCardDrop  { from { opacity: 0; transform: translateY(calc(var(--drop) - 20px)) rotate(-4deg); } }
   /* `backwards`, not `both`: once landed, hover's transform must win */
   .pbsheet { animation: pbSheetDrop .55s var(--ease-out-expo) backwards; animation-delay: calc(var(--d) + var(--i) * 55ms); }
   .pbcard  { animation: pbCardDrop .75s var(--pop) backwards; animation-delay: calc(var(--d) + var(--n) * 55ms + .08s); }
 }
 
+/* Phone: three full piles stacked ran past 1,100px of scrolling. They
+   become one swipeable row in rank order, the next pile peeking in from
+   the right; the row scrolls inside itself, never the page. Shallower
+   steps and a short drop keep the arrival inside the row's box. */
 @media (max-width: 760px) {
-  .pbstage { grid-template-columns: minmax(0, 1fr); gap: 46px; }
+  .pbstage {
+    display: flex; align-items: flex-end; gap: 14px;
+    overflow-x: auto; overscroll-behavior-x: contain; scroll-snap-type: x mandatory;
+    scrollbar-width: none;
+    margin-inline: -16px; padding: 28px 16px 34px; scroll-padding-inline: 16px;
+  }
+  .pbstage::-webkit-scrollbar { display: none; }
+  .pbcol { flex: 0 0 84%; scroll-snap-align: center; }
   .pbcol.r1, .pbcol.r2, .pbcol.r3 { order: 0; }
-  .pbcard { border-radius: 24px 38px 24px 24px; }
+  .pbpile { --top-h: 164px; --pbgap: 4px; --pbmax: 5px; --drop: -36px; }
+  .pbcard { border-radius: 24px 38px 24px 24px; padding: 17px 18px; }
+  .pbscore b { font-size: 2.2rem; }
 }
 @media (prefers-reduced-motion: reduce) {
   .pbpile, .pbcard { transition: none !important; }

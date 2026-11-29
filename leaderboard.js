@@ -553,7 +553,6 @@
 
     let rowsHtml = '';
 
-    const ORDINAL = { 1: '1st', 2: '2nd', 3: '3rd' };
 
     rankedList.forEach((c, idx) => {
       const rankNum = idx + 1;
@@ -568,7 +567,6 @@
           <!-- Rank Column -->
           <div class="col-rank">
             <span class="lbg-rank-badge">${rankNum}</span>
-            ${isTop3 ? `<span class="lbg-rank-ordinal">${ORDINAL[rankNum]}</span>` : ''}
           </div>
 
           <!-- User Column -->
