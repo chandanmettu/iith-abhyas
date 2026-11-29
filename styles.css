@@ -8291,15 +8291,6 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
 .pbscore span { font: 400 .72rem var(--font-mono); margin-left: 3px; opacity: .85; }
 .pbfiles { font: 400 .72rem var(--font-mono); opacity: .85; }
 
-.pbplate {
-  margin-top: 16px; text-align: center;
-  font: 500 .68rem var(--font-mono); letter-spacing: .18em; text-transform: uppercase;
-  color: var(--muted);
-}
-.pbcol.r1 .pbplate { color: var(--papers-ink); }
-.pbcol.r2 .pbplate { color: var(--notes-ink); }
-.pbcol.r3 .pbplate { color: var(--reference-ink); }
-
 @media (prefers-reduced-motion: no-preference) {
   @keyframes pbArrive { from { opacity: 0; transform: translateY(34px) scale(.965); } }
   .pbcol { animation: pbArrive .9s var(--ease-out-expo) both; }

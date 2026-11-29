@@ -357,11 +357,13 @@
         </div>`).join('');
   }
 
+  /* No "First / Second / Third" plate (his call, 2026-11-29): the order and
+     the amber lift already say who leads, and a printed place turned a
+     tie on points into a verdict. */
   function podiumCard(c, rank) {
-    const place = ['First', 'Second', 'Third'][rank - 1];
     return `
       <div class="pbcol r${rank}" data-id="${c.id}">
-        <div class="pbfolder" tabindex="0" role="button" aria-label="Rank ${rank}: ${esc(c.name)}, ${c.totalPoints} points">
+        <div class="pbfolder" tabindex="0" role="button" aria-label="${esc(c.name)}, ${c.totalPoints} points">
           <div class="pbback"></div>
           ${podiumSheets(c)}
           <div class="pbfront">
@@ -375,7 +377,6 @@
             </div>
           </div>
         </div>
-        <div class="pbplate">${place}</div>
       </div>`;
   }
 
