@@ -17,6 +17,28 @@ Short, task-oriented. For *why* things are built this way, see
    archive, you'll be told which one and asked to confirm before it goes
    through anyway — it's a heads-up, not a block.
 
+### Links (a Drive folder instead of a PDF)
+
+When the useful thing is a folder that lives elsewhere (a professor's Drive
+of lecture slides, say), don't download and re-upload it. In **Add
+resource**, switch **What are you adding?** to **A link**, paste the full
+`https://` address, and fill in the course fields as usual. The preview
+pane shows where it points with an **Open in a new tab** button: check it
+opens before you publish.
+
+- A link is notes, a past paper or an assignment, never a reference book.
+- A record is a PDF *or* a link, never both. A PDF record can't later
+  become a link; a link record's address can be corrected from **Manage**.
+- Abhyas hosts nothing for a link. The resource page shows an **Open in
+  Google Drive** button, and tells students to use their IITH Google
+  account if the folder is IITH-only.
+- A link earns **2 points** on the Honor Roll whatever its kind
+  (`pointsFor()` in `data.js`), because it's a pointer someone found, not
+  files they shared.
+- Pasting a link that's already listed (any spelling of the same Drive
+  folder) gives the same "click again to confirm" heads-up as a duplicate
+  PDF.
+
 ### Reference books
 
 Pick **Type → Reference book**. The form changes: the file field now
@@ -43,6 +65,9 @@ until you approve it.
 
 1. The **Pending** tab shows a count and a card per waiting submission —
    original filename, size, whatever they typed for course/contributor.
+   A card marked **LINK** is a student's link (the Contribute page's "or
+   share a link instead"): Review shows where it points and an **Open in a
+   new tab** button instead of a PDF, and the link stays editable.
 2. Click **Review** — the PDF streams in from quarantine (never public
    until approved), with their typed fields pre-filled and editable.
    Correct anything they got wrong before approving; nothing is trusted

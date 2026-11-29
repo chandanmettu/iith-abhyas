@@ -23,7 +23,10 @@ server-managed catalogue changes independently of Git.
 - Bookshelf for reference-book records without hosting copyrighted book PDFs
 - Honor Roll derived from real published contributions
 - resource detail pages and approved PDF delivery
-- public contribution form with PDF validation, cooldown and duplicate checks
+- link resources: notes, papers or assignments that point to a Drive folder
+  (or any https link) instead of a hosted PDF, worth 2 Honor Roll points
+- public contribution form with PDF validation, cooldown and duplicate checks;
+  students can send one PDF or one link per submission
 - quarantine outside the web root for unreviewed submissions
 - authenticated admin console for preview, correction, approval/rejection,
   direct publishing, editing and catalogue removal

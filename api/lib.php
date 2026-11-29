@@ -183,6 +183,47 @@ function human_size(int $b): string {
   return $b . ' B';
 }
 
+/* ---------- links ---------- */
+/**
+ * A resource can be a LINK instead of a PDF: a Drive folder of lecture
+ * slides is often the useful thing, and downloading forty files out of it
+ * to re-host them is neither practical nor ours to do. Nothing is fetched
+ * or mirrored; the record only points out. Returns the trimmed URL, or
+ * null if it isn't a plain https address on a real host (no credentials
+ * in it, nothing absurdly long).
+ */
+function clean_link($value): ?string {
+  if (!is_scalar($value)) return null;
+  $url = trim((string) $value);
+  if ($url === '' || strlen($url) > 500) return null;
+  if (filter_var($url, FILTER_VALIDATE_URL) === false) return null;
+  $p = parse_url($url);
+  if (!is_array($p) || strtolower((string) ($p['scheme'] ?? '')) !== 'https') return null;
+  if (empty($p['host']) || isset($p['user']) || isset($p['pass'])) return null;
+  return $url;
+}
+
+/**
+ * What makes two links "the same" for the duplicate check. Drive hands
+ * out one folder under many spellings (?usp=sharing, /u/1/, open?id=),
+ * so its file/folder id is the key; anything else compares host + path.
+ */
+function link_key(string $url): string {
+  if (preg_match('~drive\.google\.com/(?:drive/(?:u/\d+/)?folders/|file/d/|open\?id=)([A-Za-z0-9_-]+)~', $url, $m)) return 'gdrive:' . $m[1];
+  if (preg_match('~docs\.google\.com/[a-z]+/d/([A-Za-z0-9_-]+)~', $url, $m)) return 'gdocs:' . $m[1];
+  $p = parse_url($url);
+  return strtolower((string) ($p['host'] ?? '')) . rtrim((string) ($p['path'] ?? ''), '/');
+}
+
+/** The id (or a description) of a record already carrying this link, else null. */
+function find_link_duplicate(array $records, string $url): ?string {
+  $key = link_key($url);
+  foreach ($records as $r) {
+    if (!empty($r['link']) && link_key((string) $r['link']) === $key) return (string) ($r['id'] ?? 'an existing link');
+  }
+  return null;
+}
+
 /** An academic session is stored by its four-digit starting year. */
 function academic_start_year($value): ?int {
   if (!is_scalar($value)) return null;

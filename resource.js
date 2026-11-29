@@ -184,18 +184,51 @@ function renderNoFileNotice(bookLink) {
   return wrap;
 }
 
+/* Where a link resource points, in words a student recognises. Only https
+   links are ever stored (api/lib.php clean_link()), but nothing becomes an
+   href here unless it parses as https either. */
+function linkTarget(url) {
+  let u;
+  try { u = new URL(url); } catch { return null; }
+  if (u.protocol !== "https:") return null;
+  const host = u.hostname.replace(/^www\./, "");
+  if (host === "drive.google.com") {
+    return { href: url, label: "Open in Google Drive", where: /\/folders\//.test(u.pathname) ? "a Google Drive folder" : "Google Drive", drive: true };
+  }
+  if (host === "docs.google.com") return { href: url, label: "Open in Google Docs", where: "Google Docs", drive: true };
+  return { href: url, label: `Open on ${host}`, where: host, drive: false };
+}
+
+function renderLinkNotice(target) {
+  const wrap = document.createElement("div");
+  wrap.className = "rp-viewer";
+  wrap.innerHTML = `
+    <div class="rp-viewer-empty rp-viewer-link">
+      <svg viewBox="0 0 24 24" width="34" height="34" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/></svg>
+      <b>This one lives on ${esc(target.where)}</b>
+      <span>${target.drive
+        ? "Abhyas links to it rather than copying it. If it asks you to sign in, use your IITH Google account."
+        : "Abhyas links to it rather than copying it."}</span>
+      <a class="cta-solid" href="${esc(target.href)}" target="_blank" rel="noopener noreferrer" style="margin-top:12px">${esc(target.label)}</a>
+    </div>`;
+  return wrap;
+}
+
 function render(root, resource, course, contributor, allResources) {
   const kind = KIND[resource.type] || KIND.papers;
   /* Most reference books have no hosted file at all — a pointer to a real
      (usually copyrighted) textbook, not a copy of one, per
-     api/publish.php build_record(). Every other type still always has
-     one. */
+     api/publish.php build_record(). Every other type has a PDF or, since
+     link records, a link out to where the material lives. */
   const hasFile = Boolean(resource.file);
   /* Served through PHP, not a static path — files/ moved to
      abhyas-private/, outside anything a deploy can touch. See
      api/file.php for why. */
   const fileUrl = hasFile ? "api/file.php?path=" + encodeURIComponent(resource.file) : "";
   const bookLink = resource.book?.link || "";
+  // A link record: notes/papers/assignments that live elsewhere (a Drive
+  // folder), pointed to rather than hosted. Never alongside a file.
+  const linkOut = !hasFile && resource.link ? linkTarget(resource.link) : null;
   const branches = (course && Array.isArray(course.branches) && course.branches.length)
     ? course.branches
     : [resource.department];
@@ -245,6 +278,10 @@ function render(root, resource, course, contributor, allResources) {
             <a class="btn-open rp-download" href="${esc(fileUrl)}" id="rpDownloadBtn" download="${esc(resource.file.split("/").pop())}">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/></svg>
               Download<span class="rp-btn-count" id="rpDlCount" hidden></span>
+            </a>` : linkOut ? `
+            <a class="btn-open rp-download" href="${esc(linkOut.href)}" target="_blank" rel="noopener noreferrer">
+              <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+              ${esc(linkOut.label)}
             </a>` : bookLink ? `
             <a class="btn-open rp-download" href="${esc(bookLink)}" target="_blank" rel="noopener">
               <svg viewBox="0 0 24 24" width="14" height="14" fill="none" stroke="currentColor" stroke-width="2.4"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
@@ -286,7 +323,9 @@ function render(root, resource, course, contributor, allResources) {
   `;
 
   document.getElementById("rpViewerSlot").appendChild(
-    hasFile ? renderViewer(fileUrl, resource.title) : renderNoFileNotice(bookLink)
+    hasFile ? renderViewer(fileUrl, resource.title)
+      : linkOut ? renderLinkNotice(linkOut)
+      : renderNoFileNotice(bookLink)
   );
 
   const dlCountEl = document.getElementById("rpDlCount");

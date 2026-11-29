@@ -271,8 +271,19 @@
     btn.addEventListener("click", async () => {
       const code = (document.getElementById("cgCourseCode").value || "").trim().toUpperCase();
       const dept = document.getElementById("cgDept")?.value || "";
+      const linkBox = document.getElementById("cgLinkInput");
+      const link = (linkBox?.value || "").trim();
 
-      if (!stagedFiles.length) return toast("Add a PDF first.");
+      // One PDF OR one link per submission -- the server refuses both.
+      if (link && stagedFiles.length) return toast("Send a PDF or a link, not both. Remove one first.");
+      if (!link && !stagedFiles.length) return toast("Add a PDF or paste a link first.");
+      if (link) {
+        try {
+          if (new URL(link).protocol !== "https:") throw new Error("not https");
+        } catch {
+          return toast("Paste the full link, starting with https://");
+        }
+      }
       if (!code) return toast("A course code is needed — it is how everything here is filed.");
       if (!dept) return toast("Select the department or branch this file belongs to.");
 
@@ -285,7 +296,8 @@
 
       try {
         const fd = new FormData();
-        fd.append("file", stagedFiles[0]);
+        if (link) fd.append("link", link);
+        else fd.append("file", stagedFiles[0]);
         fd.append("code", code);
         fd.append("department", dept);
         fd.append("course", (document.getElementById("cgCourseName")?.value || "").trim());
@@ -303,6 +315,7 @@
         if (res.ok && data.ok) {
           stagedFiles = [];
           initDropzone.render?.();
+          if (linkBox) linkBox.value = "";
           toast(`Held for review${data.reference ? ` · ref ${data.reference}` : ""}. Nothing goes live until it is checked.`);
         } else {
           toast(data.error || `That file couldn’t be accepted (error ${res.status}).`);
@@ -350,7 +363,9 @@
     const tally = {};
     resources.forEach((r) => {
       if (!r.contributor) return;
-      tally[r.contributor] = (tally[r.contributor] || 0) + (pts[r.type] || 0);
+      // pointsFor() (data.js) scores a link at POINTS.link whatever its kind.
+      const p = typeof pointsFor === "function" ? pointsFor(r) : (pts[r.type] || 0);
+      tally[r.contributor] = (tally[r.contributor] || 0) + p;
     });
 
     const rows = contributors

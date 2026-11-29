@@ -8,7 +8,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Mono:wght@400;500&family=Instrument+Serif:ital@0;1&family=Newsreader:ital,opsz,wght@1,6..72,300;1,6..72,400&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="styles.css?v=166">
+<link rel="stylesheet" href="styles.css?v=167">
 </head>
 <body>
 <div class="shell">
@@ -289,6 +289,15 @@
                 <span class="cg-dropzone-btn">Select PDF from Device</span>
               </div>
               <div class="cg-file-list" id="cgFileList"></div>
+
+              <!-- One course's folder (a Drive of slides, say) goes through the
+                   same review as a PDF, with the same course details below.
+                   A PDF or a link, never both (api/submit.php). -->
+              <div class="cg-link-alt">
+                <label class="cg-link-alt-or" for="cgLinkInput">or share a link instead</label>
+                <input class="cg-input" id="cgLinkInput" type="url" inputmode="url" placeholder="https://drive.google.com/drive/folders/&hellip;" autocomplete="off">
+                <span class="cg-label-hint">For one course&rsquo;s Drive folder of slides or notes. A link earns 2 points, and nothing goes live until it&rsquo;s checked.</span>
+              </div>
             </div>
 
           </div>
@@ -386,7 +395,7 @@
         <div class="cg-panel" id="cgPanel-link" role="tabpanel">
           <div class="cg-cloud-box">
             <div class="cg-callout">
-              Got a whole folder of notes and papers on Drive or OneDrive? Paste the link to open a pre-filled email draft, then send it to us. Please make sure anyone with the link can view the folder.
+              Sharing one course&rsquo;s folder? Paste it under <b>Direct File Drop</b> with the course details and it goes straight to review. For a big folder that spans many courses, paste it here to open a pre-filled email draft instead. Please make sure anyone at IITH with the link can view the folder.
             </div>
 
             <div class="cg-form-grid">
@@ -744,7 +753,7 @@
 
 <script src="lenis.min.js"></script>
 <script src="smooth.js?v=10"></script>
-<script src="data.js?v=14"></script>
-<script src="contribute.js?v=16"></script>
+<script src="data.js?v=15"></script>
+<script src="contribute.js?v=17"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@700&family=Bricolage+Grotesque:opsz,wght@12..96,700;12..96,800&family=DM+Mono:wght@400;500&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
-<link rel="stylesheet" href="admin.css?v=13">
+<link rel="stylesheet" href="admin.css?v=14">
 </head>
 <body>
 
@@ -105,10 +105,27 @@
         <p class="ab-warn" id="dupeWarn" hidden></p>
         <p class="ab-hint" id="submissionInfo" hidden></p>
 
+        <!-- Notes, papers and assignments are a PDF we host OR a link out to
+             where the material lives (a Drive folder of slides). Reference
+             books skip this: they already take a cover plus their own link. -->
+        <div class="ab-field" id="sourceField">
+          <span>What are you adding?</span>
+          <div class="pills ab-source-pills">
+            <button class="pill on" type="button" data-source="pdf"><i></i> A PDF</button>
+            <button class="pill" type="button" data-source="link"><i></i> A link</button>
+          </div>
+        </div>
+
         <label class="ab-field" id="fileField">
           <span id="fileFieldLabel">PDF file</span>
           <input type="file" id="fFile" accept="application/pdf">
         </label>
+
+        <label class="ab-field" id="linkField" hidden>
+          <span>Link</span>
+          <input type="url" id="fLink" placeholder="https://drive.google.com/drive/folders/..." autocomplete="off">
+        </label>
+        <p class="ab-hint" id="linkHint" hidden>Students open it where it lives. An IITH-only Drive folder asks them to sign in with their IITH account. Links earn 2 points on the Honor Roll.</p>
         <!-- A reference book has nowhere legal to host the actual text —
              it's a pointer to a real book, not a copy of one — so it skips
              the file entirely and takes a link out instead. Any other type
@@ -236,7 +253,7 @@
 <!-- Same toast used site-wide (styles.css) — not a separate admin-only notification system. -->
 <div class="toast" id="toast" aria-live="polite" hidden></div>
 
-<script src="../data.js?v=14"></script>
-<script src="admin.js?v=26"></script>
+<script src="../data.js?v=15"></script>
+<script src="admin.js?v=27"></script>
 </body>
 </html>

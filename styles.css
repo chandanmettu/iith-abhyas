@@ -1294,6 +1294,13 @@ body[data-menu-open="true"] .mobile-backdrop {
 .fm-info b { display: block; font-size: .94rem; font-weight: 700; color: var(--ink); line-height: 1.3; }
 .fm-kind { font-size: .8rem; color: var(--ink-soft); }
 .fm-prof { font-size: .8rem; color: var(--ink-soft); }
+/* A link record (a Drive folder, not a hosted PDF): say so before the click. */
+.fm-link-tag {
+  align-self: flex-start; display: inline-flex; align-items: center;
+  padding: 2px 9px; border-radius: 999px;
+  background: var(--wash); color: var(--ink-soft);
+  font: 500 .7rem var(--font-mono); letter-spacing: .02em;
+}
 
 .fm-actions { display: flex; align-items: center; gap: 14px; flex-shrink: 0; }
 .fm-year-chip {
@@ -7510,6 +7517,17 @@ main > #shelves { padding-top: 34px; padding-bottom: var(--section-y); }
 }
 
 .cg-intake-drop { display: flex; flex-direction: column; min-width: 0; }
+
+/* "or share a link instead": the second way in, under the dropzone */
+.cg-link-alt { display: grid; gap: 8px; margin-top: 16px; }
+.cg-link-alt-or {
+  display: flex; align-items: center; gap: 12px;
+  font: 500 .74rem var(--font-mono); letter-spacing: .04em; text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.cg-link-alt-or::before, .cg-link-alt-or::after {
+  content: ""; flex: 1; height: 1px; background: var(--hair);
+}
 
 /* the drop area picks up the chosen kind's colour — the palette stops
    being a rule you read and becomes something you watch happen */

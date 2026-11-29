@@ -364,6 +364,7 @@ function renderFolderModalFiles() {
             <b>${esc(r.title)}</b>
             ${showKind ? `<span class="fm-kind">${esc(kLabel)}</span>` : ""}
             ${prof ? `<span class="fm-prof">${prof}</span>` : ""}
+            ${r.link && !r.file ? `<span class="fm-link-tag">${/drive\.google\.com|docs\.google\.com/.test(r.link) ? "Drive link" : "Link"}</span>` : ""}
           </div>
         </div>
         <div class="fm-actions">

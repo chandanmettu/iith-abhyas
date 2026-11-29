@@ -62,7 +62,13 @@
     assignment: 8,
     notes: 5,
     reference: 2,
+    link: 2,
   };
+  // One resource's points: data.js's pointsFor() when it's loaded (a link
+  // scores POINTS.link whatever its kind), the same rule inline otherwise.
+  const scoreOf = (r) => typeof pointsFor === 'function'
+    ? pointsFor(r)
+    : (r.link && !r.file ? SCORE_RULES.link : (SCORE_RULES[r.type] || SCORE_RULES.papers));
 
   const KIND_CONFIG = {
     papers: { label: 'Past Papers', color: 'var(--papers)', tint: 'var(--papers-tint)', ink: 'var(--papers-ink)' },
@@ -147,12 +153,14 @@
         }
       });
 
-      const pointsBreakdown = {
-        papers: counts.papers * (SCORE_RULES.papers || 10),
-        assignment: counts.assignment * (SCORE_RULES.assignment || 8),
-        notes: counts.notes * (SCORE_RULES.notes || 5),
-        reference: counts.reference * (SCORE_RULES.reference || 2),
-      };
+      // Summed per resource, not count × rate: a link scores POINTS.link
+      // whatever its kind (pointsFor() in data.js), but still sits in its
+      // kind's bar so the breakdown keeps adding up to the total.
+      const pointsBreakdown = { papers: 0, assignment: 0, notes: 0, reference: 0 };
+      userResources.forEach(r => {
+        const t = pointsBreakdown[r.type] !== undefined ? r.type : 'papers';
+        pointsBreakdown[t] += scoreOf(r);
+      });
 
       const totalPoints = pointsBreakdown.papers + pointsBreakdown.assignment + pointsBreakdown.notes + pointsBreakdown.reference;
       const totalCount = userResources.length;
@@ -694,7 +702,7 @@
         let filesHtml = '';
         c.resources.forEach(r => {
           const kindConf = KIND_CONFIG[r.type] || KIND_CONFIG.papers;
-          const scoreForThis = SCORE_RULES[r.type] || 10;
+          const scoreForThis = scoreOf(r);
           filesHtml += `
             <div class="m-file-card">
               <div class="m-file-l">

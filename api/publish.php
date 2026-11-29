@@ -174,12 +174,27 @@ if ($action === 'publish') {
      textbook. Its upload, when there is one, is the COVER IMAGE the
      Bookshelf renders (handled below); the book itself is reached by
      book.link. It can also be filed with no upload at all, on the link
-     alone. Every other type still needs a real PDF, same as always. */
-  if (!$hasFile && $fields['type'] !== 'reference') fail(400, 'No file received.');
+     alone. Every other type needs either a real PDF or a LINK to where
+     the material lives (a Drive folder of slides) -- one or the other,
+     never both, so a record is always clearly one kind of thing. */
+  $link = $fields['type'] === 'reference' ? null : clean_link($body['link'] ?? '');
+  if ($fields['type'] !== 'reference' && trim((string) ($body['link'] ?? '')) !== '' && $link === null) {
+    fail(400, 'That link doesn\'t look right. Paste the full https:// address.');
+  }
+  if ($hasFile && $link !== null) fail(400, 'Add a PDF or a link, not both.');
+  if (!$hasFile && $link === null && $fields['type'] !== 'reference') fail(400, 'Add a PDF or a link.');
 
   $rel = '';
   $sha256 = '';
   $existing = read_json($c['private_dir'] . '/resources.json', []);
+
+  // Same non-blocking heads-up as the byte-for-byte PDF check below.
+  if ($link !== null) {
+    $dupeLink = find_link_duplicate($existing, $link);
+    if ($dupeLink !== null && empty($body['force'])) {
+      fail(409, "This link is already in the archive ($dupeLink). Resubmit with confirmation to publish anyway.");
+    }
+  }
 
   if ($hasFile) {
     if ($_FILES['file']['error'] !== UPLOAD_ERR_OK) fail(400, 'No file received.');
@@ -222,6 +237,7 @@ if ($action === 'publish') {
   }
 
   $record = build_record($fields, $admin, $rel, $sha256, $body);
+  $record['id'] = unique_id($c, $existing, $record['id']);
   $record['contributor'] = match_or_create_contributor($c, (string) ($body['contributor'] ?? ''), (string) ($body['roll'] ?? ''));
 
   $rpath = $c['private_dir'] . '/resources.json';
@@ -283,29 +299,49 @@ if ($action === 'set_cover') {
 if ($action === 'approve') {
   $id  = safe_id((string) ($body['id'] ?? ''));
   $src = $c['pending_dir'] . '/' . $id . '.pdf';
-  if (!is_file($src)) fail(404, 'That submission is gone');
   $sub = read_json($c['pending_dir'] . '/' . $id . '.json', []);
+  // A submission is a PDF waiting in quarantine, or (since links) just
+  // the JSON carrying a link. Either way, no metadata means it's gone.
+  $isLink = !empty($sub['link']);
+  if (!$sub || (!$isLink && !is_file($src))) fail(404, 'That submission is gone');
 
   $fields = parsed_fields($body);
-  // The review queue only ever holds PDFs (api/submit.php). A reference
-  // book is a cover scan plus a link, published straight from Add resource
-  // — there's no reviewed-PDF path that makes sense for it.
+  // The review queue only ever holds PDFs and links (api/submit.php). A
+  // reference book is a cover scan plus a link, published straight from
+  // Add resource — there's no reviewed path that makes sense for it.
   if ($fields['type'] === 'reference') fail(400, 'Reference books are published from Add resource, not the review queue.');
-  $sha256 = (string) ($sub['sha256'] ?? hash_file('sha256', $src));
 
   $existing = read_json($c['private_dir'] . '/resources.json', []);
-  $duplicateOf = find_duplicate($existing, $sha256);
-  if ($duplicateOf !== null && empty($body['force'])) {
-    fail(409, "This looks byte-for-byte identical to an existing file ($duplicateOf). Approve again to confirm anyway.");
+
+  if ($isLink) {
+    // The admin may have corrected the link in the review panel; the
+    // student's original is the fallback, and either must still be valid.
+    $link = clean_link($body['link'] ?? $sub['link']);
+    if ($link === null) fail(400, 'That link doesn\'t look right. Paste the full https:// address.');
+    $dupeLink = find_link_duplicate($existing, $link);
+    if ($dupeLink !== null && empty($body['force'])) {
+      fail(409, "This link is already in the archive ($dupeLink). Approve again to confirm anyway.");
+    }
+    $body['link'] = $link;
+    $rel = '';
+    $sha256 = '';
+  } else {
+    unset($body['link']); // a reviewed PDF is a PDF, whatever else rode along
+    $sha256 = (string) ($sub['sha256'] ?? hash_file('sha256', $src));
+    $duplicateOf = find_duplicate($existing, $sha256);
+    if ($duplicateOf !== null && empty($body['force'])) {
+      fail(409, "This looks byte-for-byte identical to an existing file ($duplicateOf). Approve again to confirm anyway.");
+    }
+
+    $rel  = dest_for($c, $fields);
+    $dest = $c['files_dir'] . '/' . $rel;
+    if (!is_dir(dirname($dest))) @mkdir(dirname($dest), 0755, true);
+    if (!rename($src, $dest)) fail(500, 'Could not move the file');
+    @chmod($dest, 0644);
   }
 
-  $rel  = dest_for($c, $fields);
-  $dest = $c['files_dir'] . '/' . $rel;
-  if (!is_dir(dirname($dest))) @mkdir(dirname($dest), 0755, true);
-  if (!rename($src, $dest)) fail(500, 'Could not move the file');
-  @chmod($dest, 0644);
-
   $record = build_record($fields, $admin, $rel, $sha256, $body);
+  $record['id'] = unique_id($c, $existing, $record['id']);
   $record['contributor'] = match_or_create_contributor($c, (string) ($body['contributor'] ?? ''), (string) ($body['roll'] ?? ''));
 
   $rpath = $c['private_dir'] . '/resources.json';
@@ -447,6 +483,19 @@ if ($action === 'edit') {
     if (array_key_exists($k, $body)) $all[$idx][$k] = $body[$k];
   }
   unset($all[$idx]['roll']); // the batch belongs to the contributor registry, not the resource
+
+  // A link record's link can be corrected (a folder moved, a typo); a PDF
+  // record never grows one -- it stays a PDF, same as its file stays put.
+  if (!empty($all[$idx]['link']) && empty($all[$idx]['file']) && array_key_exists('link', $body)) {
+    $link = clean_link($body['link']);
+    if ($link === null) fail(400, 'That link doesn\'t look right. Paste the full https:// address.');
+    $all[$idx]['link'] = $link;
+  }
+  // A link record can't become a reference book: the Bookshelf needs a
+  // book's author and cover, which a folder link doesn't have.
+  if (!empty($all[$idx]['link']) && ($all[$idx]['type'] ?? '') === 'reference') {
+    fail(400, 'A link can be notes, a past paper or an assignment, not a reference book.');
+  }
   $all[$idx]['department'] = strtoupper(preg_replace('/[^A-Za-z]/', '', (string) ($all[$idx]['department'] ?? '')));
   if (array_key_exists('year', $body)) {
     $year = academic_start_year($body['year']);
@@ -647,6 +696,25 @@ function purge_trash(array $c): array {
   return $kept;
 }
 
+/**
+ * build_record()'s id is dept-code-year-exam, which two genuinely different
+ * uploads can share (the same course's "Complete Semester Notes" filed
+ * twice, once by mistake as an assignment). Two records with one id break
+ * everything keyed on it: resource.html?id= opens whichever comes first,
+ * and edit/delete hit that one too. Suffix -2, -3, ... the same way
+ * dest_for() does for filenames. Trash counts, so a restore can't collide.
+ */
+function unique_id(array $c, array $existing, string $id): string {
+  $taken = [];
+  foreach (array_merge($existing, read_json($c['private_dir'] . '/trash.json', [])) as $r) {
+    $taken[(string) ($r['id'] ?? '')] = true;
+  }
+  if (!isset($taken[$id])) return $id;
+  $n = 2;
+  while (isset($taken["$id-$n"])) $n++;
+  return "$id-$n";
+}
+
 function find_duplicate(array $existing, string $sha256): ?string {
   foreach ($existing as $r) {
     if (!empty($r['sha256']) && $r['sha256'] === $sha256) return $r['file'] ?? ($r['id'] ?? 'an existing file');
@@ -713,6 +781,14 @@ function build_record(array $fields, string $admin, string $rel, string $sha256,
   // Marks a title that was typed rather than generated, so a later edit
   // knows not to regenerate over the top of it (see the `edit` action).
   if ($type !== 'reference' && $explicitTitle !== '') $record['titleCustom'] = true;
+
+  // A link record carries no file of its own -- it points out to where the
+  // material lives (clean_link()). The callers have already validated it;
+  // this only files it. Never on a record that has a PDF.
+  if ($type !== 'reference' && $rel === '') {
+    $link = clean_link($body['link'] ?? '');
+    if ($link !== null) $record['link'] = $link;
+  }
 
   if ($type === 'reference') {
     if (trim((string) ($body['bookTitle'] ?? '')) === '') fail(400, 'A reference book needs its own title.');

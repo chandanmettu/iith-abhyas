@@ -98,13 +98,24 @@ function batchOf(roll) {
    in :root, and a row in DESIGN.md — all three, or they drift.
 
    The weighting tracks effort and scarcity. A reference book is a title we
-   shelve, not a file we host, so it sits lowest. */
+   shelve, not a file we host, so it sits lowest.
+
+   `link` is not a fifth kind: a link record is still papers / notes /
+   assignment (colour, filters, counts), but it is a pointer someone found
+   (a Drive folder), not files they shared, so it scores like a reference
+   pointer whatever its kind. pointsFor() is the one place that rule lives. */
 const POINTS = {
   papers: 10,
   assignment: 8,
   notes: 5,
   reference: 2,
+  link: 2,
 };
+
+function pointsFor(r) {
+  if (r && r.link && !r.file) return POINTS.link;
+  return POINTS[(r && r.type) || "papers"] ?? POINTS.papers;
+}
 
 /* Where the current semester begins. The board offers "this semester" as
    well as all-time so an early contributor cannot freeze the top of the

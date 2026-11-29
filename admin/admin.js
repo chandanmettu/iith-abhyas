@@ -51,6 +51,7 @@
     items: [], pending: [], trash: [], contributors: {}, current: null, mode: "add", tab: "pending",
     csrf: null, filter: "", filterKind: "all", filterDept: "all", filterYear: "all",
     peopleOpen: null,
+    source: "pdf", // Add resource: "pdf" (upload) or "link" (points out, e.g. a Drive folder)
   };
 
   /* Same toast used site-wide (resource.js) — one visible confirmation
@@ -380,14 +381,14 @@
         const isNewCourse = it.code && !COURSE_CATALOG[it.code.toUpperCase()];
         return `
         <div class="ab-card k-${esc(it.type)}">
-          <div class="ab-fileicon">PDF</div>
+          <div class="ab-fileicon">${fileIconLabel(it)}</div>
           <div class="ab-cardmain">
             <p class="ab-cardtitle">${esc(it.course || it.filename || "Untitled")}</p>
             <div class="ab-cardmeta">
               <span class="ab-kind">${esc(labelOf(it.type))}</span>
               <span>${esc(it.code || "no code")}</span>
               <span>${esc(it.contributor || "no credit given")}</span>
-              <span>${esc(it.sizeLabel || "")}</span>
+              <span>${esc(it.link ? linkHost(it.link) : (it.sizeLabel || ""))}</span>
               ${isNewCourse ? `<span class="ab-newtag">New course</span>` : ""}
               ${it.duplicateOf ? `<span class="ab-dupe">possible duplicate</span>` : ""}
             </div>
@@ -406,7 +407,7 @@
     if (onTrash) {
       host.innerHTML = rows.map((it) => `
         <div class="ab-card k-${esc(it.type)}">
-          <div class="ab-fileicon">PDF</div>
+          <div class="ab-fileicon">${fileIconLabel(it)}</div>
           <div class="ab-cardmain">
             <p class="ab-cardtitle">${esc(it.title || it.course || "Untitled")}</p>
             <div class="ab-cardmeta">
@@ -428,7 +429,7 @@
 
     host.innerHTML = rows.map((it) => `
       <div class="ab-card k-${esc(it.type)}">
-        <div class="ab-fileicon">PDF</div>
+        <div class="ab-fileicon">${fileIconLabel(it)}</div>
         <div class="ab-cardmain">
           <p class="ab-cardtitle">${esc(it.title || it.course || "Untitled")}</p>
           <div class="ab-cardmeta">
@@ -481,6 +482,23 @@
     return { papers: "Past paper", notes: "Notes", assignment: "Assignment", reference: "Reference" }[t] || t;
   }
 
+  /* A link record (or link submission) carries no file -- it points out to
+     where the material lives. The card says so instead of claiming "PDF". */
+  function fileIconLabel(it) {
+    if (it.link && !it.file) return "LINK";
+    return it.type === "reference" && !it.file ? "BOOK" : "PDF";
+  }
+  function linkHost(url) {
+    try { return new URL(url).hostname.replace(/^www\./, ""); } catch { return "link"; }
+  }
+  /* Only ever render an https link as a clickable href -- the server
+     refuses anything else, and a pasted "javascript:" must never become
+     one here either. */
+  function safeLink(url) {
+    const s = String(url || "").trim();
+    try { return new URL(s).protocol === "https:" ? s : ""; } catch { return ""; }
+  }
+
   document.getElementById("search").addEventListener("input", (e) => {
     state.filter = e.target.value;
     renderList();
@@ -499,6 +517,8 @@
     fillYears(null);
     document.getElementById("fBookCover").value = "ink";
     document.getElementById("fFile").value = "";
+    document.getElementById("fLink").value = "";
+    state.source = "pdf";
     document.getElementById("codeHint").hidden = true;
     document.getElementById("dupeWarn").hidden = true;
     document.getElementById("submissionInfo").hidden = true;
@@ -556,7 +576,6 @@
     resetForm();
     fillDepts(null);
     document.getElementById("revTitle").textContent = "Add resource";
-    document.getElementById("fileField").hidden = false;
     setFooterButtons("add");
     previewStub();
     syncTitlePlaceholder();
@@ -573,8 +592,9 @@
     document.getElementById("revTitle").textContent = "Edit resource";
     // A PDF is never replaceable from here (HANDOVER.md §4). A reference
     // book's cover image is — it's the one uploaded file that isn't
-    // irreplaceable source material, just artwork on the shelf.
-    document.getElementById("fileField").hidden = it.type !== "reference";
+    // irreplaceable source material, just artwork on the shelf. A link
+    // record's link IS editable (syncSourceFields() shows its field).
+    document.getElementById("fLink").value = it.link || "";
     setFooterButtons("edit");
 
     document.getElementById("fCode").value = it.code || "";
@@ -625,6 +645,8 @@
     if (coverPath) {
       const src = new URL(`../api/file.php?path=${encodeURIComponent(coverPath)}`, window.location.href).href;
       pane.innerHTML = `<div class="ab-cover-preview"><img src="${src}" alt="Cover"></div>`;
+    } else if (it.link && !it.file) {
+      linkPreview(it.link);
     } else {
       pane.innerHTML = fileUrl
         ? `<iframe src="../assets/pdfjs/web/viewer.html?file=${encodeURIComponent(fileUrl)}" title="Preview"></iframe>`
@@ -642,7 +664,9 @@
     resetForm();
 
     document.getElementById("revTitle").textContent = "Review submission";
-    document.getElementById("fileField").hidden = true; // the file is already uploaded — nothing to pick here
+    // The file is already uploaded, nothing to pick here (syncSourceFields()
+    // hides the field). A link submission's link stays correctable.
+    document.getElementById("fLink").value = it.link || "";
     setFooterButtons("review");
 
     // The student's fields are a SUGGESTION — every one of them is
@@ -660,7 +684,9 @@
     syncTitlePlaceholder();
 
     const info = document.getElementById("submissionInfo");
-    const bits = [`Uploaded as "${it.filename || "unnamed file"}"`, it.sizeLabel, it.submitted ? new Date(it.submitted).toLocaleString() : null];
+    const bits = it.link
+      ? [`A link to ${linkHost(it.link)}`, it.submitted ? new Date(it.submitted).toLocaleString() : null]
+      : [`Uploaded as "${it.filename || "unnamed file"}"`, it.sizeLabel, it.submitted ? new Date(it.submitted).toLocaleString() : null];
     if (it.semesterHint) bits.push(`suggested: ${it.semesterHint}`);
     info.textContent = bits.filter(Boolean).join(" · ");
     info.hidden = false;
@@ -668,17 +694,25 @@
     const warn = document.getElementById("dupeWarn");
     warn.hidden = !it.duplicateOf;
     if (it.duplicateOf) {
-      warn.textContent = `This looks byte-for-byte identical to ${it.duplicateOf}. Approving it publishes a second copy — check before you do.`;
+      warn.textContent = it.link
+        ? `This link is already in the archive or the queue (${it.duplicateOf}). Approving it lists it twice — check before you do.`
+        : `This looks byte-for-byte identical to ${it.duplicateOf}. Approving it publishes a second copy — check before you do.`;
     }
 
-    // Pending files are never on the public web (api/submit.php) — this
-    // authenticated stream is the only way to see one before deciding.
-    // Must be an ABSOLUTE url: PDF.js resolves a relative `file` param
-    // against the viewer's OWN location (assets/pdfjs/web/), not this
-    // page's — same bug already caught once in openEdit above.
-    const pane = document.getElementById("pdfPane");
-    const previewSrc = new URL(`${API}?action=preview_pending&id=${encodeURIComponent(it.id)}`, window.location.href).href;
-    pane.innerHTML = `<iframe src="../assets/pdfjs/web/viewer.html?file=${encodeURIComponent(previewSrc)}" title="Preview"></iframe>`;
+    if (it.link) {
+      // Nothing to stream: show where it points and let the admin open it
+      // in a new tab (with their own sign-in) before deciding.
+      linkPreview(it.link);
+    } else {
+      // Pending files are never on the public web (api/submit.php) — this
+      // authenticated stream is the only way to see one before deciding.
+      // Must be an ABSOLUTE url: PDF.js resolves a relative `file` param
+      // against the viewer's OWN location (assets/pdfjs/web/), not this
+      // page's — same bug already caught once in openEdit above.
+      const pane = document.getElementById("pdfPane");
+      const previewSrc = new URL(`${API}?action=preview_pending&id=${encodeURIComponent(it.id)}`, window.location.href).href;
+      pane.innerHTML = `<iframe src="../assets/pdfjs/web/viewer.html?file=${encodeURIComponent(previewSrc)}" title="Preview"></iframe>`;
+    }
 
     openPanel();
   }
@@ -744,9 +778,67 @@
       ? "Upload the book's cover image. Add a link below so readers can find the book itself."
       : "";
     document.getElementById("noFileHint").hidden = !isBook;
-    if (state.mode === "add" && !fFile.files[0]) previewStub();
+    syncSourceFields();
+    if (state.mode === "add") {
+      if (!isBook && state.source === "link") linkPreview(document.getElementById("fLink").value);
+      else if (!fFile.files[0]) previewStub();
+    }
   }
   document.getElementById("fType").addEventListener("change", syncBookFields);
+
+  /* PDF or link, per mode. Add: the admin chooses (reference books skip the
+     choice -- they have their own cover + link). Edit: a PDF stays a PDF
+     (never replaceable here), a link record shows its link to correct.
+     Review: the submission is whichever the student sent. */
+  function syncSourceFields() {
+    const isBook = document.getElementById("fType").value === "reference";
+    const cur = state.current;
+    const isLinkRecord = !!(cur && cur.link && !cur.file);
+    const choosing = state.mode === "add" && !isBook;
+    const showLink = !isBook && (state.mode === "add" ? state.source === "link" : isLinkRecord);
+    const showFile = state.mode === "review" ? false
+      : state.mode === "edit" ? isBook
+      : (isBook || state.source === "pdf");
+
+    document.getElementById("sourceField").hidden = !choosing;
+    document.getElementById("fileField").hidden = !showFile;
+    document.getElementById("linkField").hidden = !showLink;
+    document.getElementById("linkHint").hidden = !showLink;
+    document.querySelectorAll("#sourceField [data-source]").forEach((b) => {
+      b.classList.toggle("on", b.dataset.source === state.source);
+    });
+  }
+
+  document.querySelectorAll("#sourceField [data-source]").forEach((b) => {
+    b.addEventListener("click", () => {
+      if (state.source === b.dataset.source) return;
+      state.source = b.dataset.source;
+      pendingForceRetry = null;
+      document.getElementById("dupeWarn").hidden = true;
+      syncSourceFields();
+      if (state.source === "link") {
+        linkPreview(document.getElementById("fLink").value);
+        document.getElementById("fLink").focus();
+      } else {
+        // Re-show the picked PDF if there is one, else the empty stub.
+        document.getElementById("fFile").dispatchEvent(new Event("change"));
+      }
+    });
+  });
+  document.getElementById("fLink").addEventListener("input", (e) => {
+    pendingForceRetry = null;
+    if (state.mode === "add") linkPreview(e.target.value);
+  });
+
+  /* The pane for a link: nothing to render inline (Drive won't embed an
+     IITH-only folder), so show where it goes and a way to check it. */
+  function linkPreview(url) {
+    const pane = document.getElementById("pdfPane");
+    const href = safeLink(url);
+    pane.innerHTML = href
+      ? `<div class="ab-link-preview"><b>Links to ${esc(linkHost(href))}</b>Students open this where it lives. Check it opens before you publish.<code>${esc(href)}</code><a href="${esc(href)}" target="_blank" rel="noopener noreferrer">Open in a new tab</a></div>`
+      : `<div class="ab-pdf-stub">Paste an https:// link to check it here &mdash; nothing is published until you click ${state.mode === "review" ? "Approve" : "Publish"}.</div>`;
+  }
 
   /* The empty state of the preview pane, worded for whatever the file
      field is currently asking for. */
@@ -889,6 +981,9 @@
       bookGist: document.getElementById("fBookGist").value.trim(),
       bookLink: document.getElementById("fBookLink").value.trim(),
       pages: document.getElementById("fBookPages").value || "",
+      // Only sent when this record IS a link (see syncSourceFields()); the
+      // server refuses a PDF and a link together.
+      link: document.getElementById("linkField").hidden ? "" : document.getElementById("fLink").value.trim(),
     };
   }
 
@@ -901,6 +996,9 @@
      with force:1 attached, rather than making the admin redo the form.
      Cleared on success, panel close, or (for add mode) a fresh file pick. */
   let pendingForceRetry = null; // { action: "publish" | "approve", payload }
+  // The server's two non-blocking duplicate heads-ups: a byte-identical PDF,
+  // or a link already listed (api/publish.php). Both offer "click again".
+  const DUPE_RE = /identical|already in the archive/i;
 
   function offerDupeRetry(action, payload, error, verb) {
     const warn = document.getElementById("dupeWarn");
@@ -936,6 +1034,11 @@
       alert("A reference book needs a cover image or a link to find it online.");
       return;
     }
+    if (!document.getElementById("linkField").hidden && !safeLink(f.link)) {
+      alert("Paste the full link, starting with https://");
+      document.getElementById("fLink").focus();
+      return;
+    }
 
     try {
       let successMsg = "Saved.";
@@ -960,20 +1063,23 @@
       } else if (state.mode === "review") {
         const payload = { id: state.current.id, ...f };
         const r = await api("approve", payload);
-        if (!r.ok && r.error && /identical/i.test(r.error)) {
+        if (!r.ok && r.error && DUPE_RE.test(r.error)) {
           offerDupeRetry("approve", { ...payload, force: 1 }, r.error, "Approve");
           return;
         }
         if (!r.ok) throw new Error(r.error || "Approve failed");
         successMsg = "Approved and published.";
       } else { // add
-        const file = document.getElementById("fFile").files[0];
-        if (!file && f.type !== "reference") { alert("Pick a PDF first."); return; }
+        // In link mode a PDF picked earlier (then switched away from) is
+        // left behind: a record is one or the other, never both.
+        const asLink = f.type !== "reference" && state.source === "link";
+        const file = asLink ? null : document.getElementById("fFile").files[0];
+        if (!file && !asLink && f.type !== "reference") { alert("Pick a PDF first."); return; }
         const fd = new FormData();
         if (file) fd.append("file", file);
         Object.entries(f).forEach(([k, v]) => fd.append(k, v));
         const r = await api("publish", fd);
-        if (!r.ok && r.error && /identical/i.test(r.error)) {
+        if (!r.ok && r.error && DUPE_RE.test(r.error)) {
           fd.append("force", "1");
           offerDupeRetry("publish", fd, r.error, "Publish");
           return;
