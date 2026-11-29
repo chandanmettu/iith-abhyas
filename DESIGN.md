@@ -502,6 +502,15 @@ printed place turned a tie on points into a verdict. The pile builds itself
 on arrival (sheets drop, the card lands, the points count up) and fans out
 on hover.
 
+**On a phone (≤760px / ≤640px, fixed 2026-11-29):** the podium is one
+swipeable row in rank order with the next pile peeking in (it scrolls inside
+itself, never the page). Board rows are `32px minmax(0,1fr) auto`, every
+cell placed explicitly: rank, then name with the batch under it (two lines
+at most), then the score pinned top-right; the kind bar returns as a slim
+second line under the name. A plain `1fr` here is the bug that pushed scores
+off the card, so keep the `minmax(0, …)`. The branch filter is one
+sideways-scrolling row. Check 360, 390 and 430px after any board change.
+
 **The stacked kind bar is the centrepiece.** Every score bar is segmented in
 the four kind colours, sized by points from each kind, so a row shows not
 just how much somebody gave but *what*: a past-papers contributor reads
